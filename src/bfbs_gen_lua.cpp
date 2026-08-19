@@ -334,6 +334,22 @@ class LuaBfbsGenerator : public BaseBfbsGenerator {
             case r::Vector: {
               const r::BaseType vector_base_type = field->type()->element();
               int32_t element_size = field->type()->element_size();
+              if (vector_base_type == r::Union) {
+                code += "function mt:" + field_name + "(j, obj)\n";
+                code += "  " + offset_prefix;
+                code += "  " + offset_prefix_2;
+                code += "    local x = self.view:Vector(o)\n";
+                code +=
+                    "    x = x + ((j-1) * " + NumToString(element_size) +
+                    ")\n";
+                code += "    return self.view:UnionVector(obj, x)\n";
+                code += "  end\n";
+                code += "  return nil\n";
+                code += "end\n";
+                code += "\n";
+                break;
+              }
+
               code += "function mt:" + field_name + "(j)\n";
               code += "  " + offset_prefix;
               code += "  " + offset_prefix_2;
@@ -629,6 +645,10 @@ class LuaBfbsGenerator : public BaseBfbsGenerator {
   }
 
   std::string DefaultValue(const r::Field* field) const {
+    if (field->optional()) {
+      return "nil";
+    }
+    
     const r::BaseType base_type = field->type()->base_type();
     if (IsFloatingPoint(base_type)) {
       return NumToString(field->default_real());

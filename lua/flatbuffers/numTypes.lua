@@ -16,6 +16,7 @@ function type_mt:Unpack(buf, pos)
 end
 
 function type_mt:ValidNumber(n)
+    if n == nil then return true end
     if not self.min_value and not self.max_value then return true end
     return self.min_value <= n and n <= self.max_value
 end
@@ -23,6 +24,10 @@ end
 function type_mt:EnforceNumber(n)
     -- duplicate code since the overhead of function calls 
     -- for such a popular method is time consuming
+    if n == nil then
+        return
+    end
+
     if not self.min_value and not self.max_value then 
         return 
     end
@@ -35,13 +40,23 @@ function type_mt:EnforceNumber(n)
 end
 
 function type_mt:EnforceNumbers(a,b)
-   -- duplicate code since the overhead of function calls
-    -- for such a popular method is time consuming
+    if a == nil and b == nil then
+        return
+    end
+    if a == nil then
+        -- b is non-nil, so this field isn't optional; a real value was
+        -- required but nil was passed.
+        error("Value cannot be nil for a field with a non-nil default")
+    end
+
     if not self.min_value and not self.max_value then
         return
     end
 
-    if self.min_value <= a and a <= self.max_value and self.min_value <= b and b <= self.max_value then
+    local a_ok = self.min_value <= a and a <= self.max_value
+    local b_ok = (b == nil) or (self.min_value <= b and b <= self.max_value)
+
+    if a_ok and b_ok then
         return
     end
 
@@ -49,6 +64,10 @@ function type_mt:EnforceNumbers(a,b)
 end
 
 function type_mt:EnforceNumberAndPack(n)
+    if n == nil then
+        error("Cannot pack a nil value")
+    end
+
     return bpack(self.packFmt, n)    
 end
 

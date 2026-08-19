@@ -95,6 +95,18 @@ function mt:Union(t2, off)
     t2.bytes = self.bytes
 end
 
+function mt:UnionVector(t2, off)
+    enforceOffset(off)
+    if t2 == nil then
+        t2 = m.New(self.bytes, 0)
+    else
+        assert(getmetatable(t2) == mt_name)
+    end
+    t2.pos = off + self:Get(N.UOffsetT, off)
+    t2.bytes = self.bytes
+    return t2
+end
+
 function mt:Get(flags, off)
     enforceOffset(off)
     return flags:Unpack(self.bytes, off)
