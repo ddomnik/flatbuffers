@@ -317,6 +317,143 @@ local function testAccessByteVectorAsString()
     end
 end
 
+
+local function testOptionalScalars()
+    local scalarStuff = require("optional_scalars.ScalarStuff")
+    -- test with value
+    local builder = flatbuffers.Builder(1024)
+    scalarStuff.Start(builder)
+    scalarStuff.AddJustI8(builder, 42)
+    scalarStuff.AddMaybeI8(builder, 43)
+    scalarStuff.AddDefaultI8(builder, 44)
+
+    local scalars = scalarStuff.End(builder)
+    builder:Finish(scalars)
+
+    local bufAsString = builder:Output()
+    local buf = flatbuffers.binaryArray.New(bufAsString)
+    local readScalars = scalarStuff.GetRootAsScalarStuff(buf, 0)
+    assert(readScalars:JustI8() == 42)
+    assert(readScalars:MaybeI8() == 43)
+    assert(readScalars:DefaultI8() == 44)
+
+    -- test with zero
+    local builder = flatbuffers.Builder(1024)
+    scalarStuff.Start(builder)
+    scalarStuff.AddJustI8(builder, 42)
+    scalarStuff.AddMaybeI8(builder, 0)
+    scalarStuff.AddDefaultI8(builder, 44)
+
+    local scalars = scalarStuff.End(builder)
+    builder:Finish(scalars)
+
+    local bufAsString = builder:Output()
+    local buf = flatbuffers.binaryArray.New(bufAsString)
+    local readScalars = scalarStuff.GetRootAsScalarStuff(buf, 0)
+    assert(readScalars:JustI8() == 42)
+    assert(readScalars:MaybeI8() == 0)
+    assert(readScalars:DefaultI8() == 44)
+
+    -- test with null
+    local builder = flatbuffers.Builder(1024)
+    scalarStuff.Start(builder)
+    scalarStuff.AddJustI8(builder, 42)
+    --scalarStuff.AddMaybeI8(builder, 43)
+    scalarStuff.AddDefaultI8(builder, 44)
+
+    local scalars = scalarStuff.End(builder)
+    builder:Finish(scalars)
+
+    local bufAsString = builder:Output()
+    local buf = flatbuffers.binaryArray.New(bufAsString)
+    local readScalars = scalarStuff.GetRootAsScalarStuff(buf, 0)
+    assert(readScalars:JustI8() == 42)
+    assert(readScalars:MaybeI8() == nil)
+    assert(readScalars:DefaultI8() == 44)
+
+    -- test with null set exclicitly
+    local builder = flatbuffers.Builder(1024)
+    scalarStuff.Start(builder)
+    scalarStuff.AddJustI8(builder, 42)
+    scalarStuff.AddMaybeI8(builder, nil)
+    scalarStuff.AddDefaultI8(builder, 44)
+
+    local scalars = scalarStuff.End(builder)
+    builder:Finish(scalars)
+
+    local bufAsString = builder:Output()
+    local buf = flatbuffers.binaryArray.New(bufAsString)
+    local readScalars = scalarStuff.GetRootAsScalarStuff(buf, 0)
+    assert(readScalars:JustI8() == 42)
+    assert(readScalars:MaybeI8() == nil)
+    assert(readScalars:DefaultI8() == 44)
+end
+
+
+local function testUnionVector()
+    local movie = require("union_vector.lua.Movie")
+    local character = require("union_vector.lua.Character")
+    local attacker = require("union_vector.lua.Attacker")
+    local bookreader = require("union_vector.lua.BookReader")
+    local rapunzel = require("union_vector.lua.Rapunzel")
+    
+    local builder = flatbuffers.Builder(1024)
+    attacker.Start(builder)
+    attacker.AddSwordAttackDamage(builder, 123)
+    local att = attacker.End(builder)
+
+    local rap = rapunzel.CreateRapunzel(builder,52)
+    local br = bookreader.CreateBookReader(builder,5)
+
+    movie.StartCharactersTypeVector(builder, 3)
+    builder:PrependByte(character.MuLan)
+    builder:PrependByte(character.Rapunzel)
+    builder:PrependByte(character.Belle)
+    local characterTypes = builder:EndVector(3)
+
+    -- Note: Since we prepend the data, prepend them in reverse order.
+    movie.StartCharactersVector(builder, 3)
+    builder:PrependUOffsetTRelative(br)
+    builder:PrependUOffsetTRelative(rap)
+    builder:PrependUOffsetTRelative(att)
+    local characters = builder:EndVector(3)
+
+    movie.Start(builder)
+    movie.AddMainCharacterType(builder, character.BookFan)
+    movie.AddMainCharacter(builder, br)
+    movie.AddCharactersType(builder, characterTypes)
+    movie.AddCharacters(builder, characters)
+    local movieFBS = movie.End(builder)
+    builder:Finish(movieFBS)
+
+    local bufAsString = builder:Output()
+    local buf = flatbuffers.binaryArray.New(bufAsString)
+    local readMovie = movie.GetRootAsMovie(buf, 0)
+
+    assert(readMovie:MainCharacterType() == character.BookFan)
+    local mainCharacter = readMovie:MainCharacter()
+    local readBookReader = bookreader.New()
+    readBookReader:Init(mainCharacter.bytes, mainCharacter.pos)
+    assert(readBookReader:BooksRead() == 5)
+
+    assert(readMovie:CharactersTypeLength() == 3)
+    assert(readMovie:CharactersType(1) == character.Belle)
+    assert(readMovie:CharactersType(2) == character.Rapunzel)
+    assert(readMovie:CharactersType(3) == character.MuLan)
+
+    local readAttacker = attacker.New()
+    readMovie:Characters(1, readAttacker)
+    assert(readAttacker:SwordAttackDamage() == 123)
+    local readRapunzel = rapunzel.New()
+    readMovie:Characters(2, readRapunzel)
+    assert(readRapunzel:HairLength() == 52)
+    local readBookReader = bookreader.New()
+    readMovie:Characters(3, readBookReader)
+    assert(readBookReader:BooksRead() == 5)
+
+end
+
+
 local tests = 
 { 
     {   
@@ -343,6 +480,14 @@ local tests =
     {
         f = testAccessByteVectorAsString,
         d = "Access byte vector as string"
+    },
+    {
+        f = testOptionalScalars,
+        d = "Test optional (nullable) scalar fields"
+    },
+    {
+        f = testUnionVector,
+        d = "Test Union vector"
     },
 }
 
@@ -377,6 +522,7 @@ local result, err = xpcall(function()
     monster = assert(require("MyGame.Example.Monster"))  
     test = assert(require("MyGame.Example.Test"))
     vec3 = assert(require("MyGame.Example.Vec3"))
+    scalars = assert(require("optional_scalars.ScalarStuff"))
     
     local function buildArgList(tbl)
         local s = ""

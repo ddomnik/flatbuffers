@@ -645,7 +645,7 @@ class LuaBfbsGenerator : public BaseBfbsGenerator {
   }
 
   std::string DefaultValue(const r::Field* field) const {
-    if (field->optional()) {
+    if (field->optional() && IsScalar(field->type()->base_type())) {
       return "nil";
     }
     

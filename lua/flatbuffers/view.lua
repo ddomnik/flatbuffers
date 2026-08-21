@@ -97,12 +97,16 @@ end
 
 function mt:UnionVector(t2, off)
     enforceOffset(off)
+    local pos = off + self:Get(N.UOffsetT, off)
     if t2 == nil then
-        t2 = m.New(self.bytes, 0)
+        return m.New(self.bytes, pos)
+    elseif type(t2.Init) == "function" then
+        t2:Init(self.bytes, pos)
+        return t2
     else
         assert(getmetatable(t2) == mt_name)
     end
-    t2.pos = off + self:Get(N.UOffsetT, off)
+    t2.pos = pos
     t2.bytes = self.bytes
     return t2
 end
